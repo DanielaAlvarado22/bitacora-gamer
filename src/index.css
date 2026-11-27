@@ -121,8 +121,50 @@ main { margin-top: 16px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .row { display: grid; grid-template-columns: 40px 56px minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 0; border-top: 1px solid var(--border); }
 .ball { width: 40px; height: 40px; margin-top: 8px; border-radius: 50%; border: 2px dashed var(--border-strong); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 20px; transition: all 0.15s; }
-.ball:hover { border-color: var(--teal-mid); color: var(--teal-mid); }
+.ball:focus { outline: none; }
+.ball:focus-visible { outline: 2px solid var(--teal-mid); outline-offset: 2px; }
+.ball:active { transform: scale(0.88); }
+.ball:disabled { cursor: default; }
 .ball.got { border: 2px solid var(--teal); background: var(--teal); color: #fff; }
+.pill.teal { background: var(--teal-bg); color: var(--teal-text); font-weight: 700; }
+.pill.pink { background: var(--pink-bg); color: var(--pink-text); font-weight: 700; }
+
+/* El hover solo en compu: en el celular se queda "pegado" en el botón que queda bajo el dedo. */
+@media (hover: hover) {
+  .ball:not(.got):not(:disabled):hover { border-color: var(--teal-mid); color: var(--teal-mid); }
+}
+
+/* Animación al capturar: la fila se ilumina, la Pokébola rebota y luego la fila se cierra. */
+.row.saliendo { overflow: hidden; animation: salir 1.1s ease forwards; border-radius: var(--radius); }
+.row.atrapado { background: var(--teal-bg); }
+.row.atrapado .ball { animation: pop 0.4s ease; }
+@keyframes pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes salir {
+  0%, 60% { opacity: 1; max-height: 400px; }
+  100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; border-top-color: transparent; }
+}
+
+/* Desmarcar: primero se pide confirmación, luego la Pokébola "suelta" al Pokémon. */
+.row.confirmando { background: var(--pink-bg); border-radius: var(--radius); }
+.row.confirmando .ball { border-color: var(--pink); background: var(--pink); }
+.confirmar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--pink); font-size: 14px; animation: aparecer 0.2s ease; }
+.confirmar-btns { display: flex; gap: 8px; margin-left: auto; }
+.btn.danger { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 700; }
+.row.liberado { background: var(--pink-bg); }
+.row.liberado .ball { animation: soltar 0.5s ease; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes soltar {
+  0% { transform: rotate(0); }
+  20% { transform: rotate(-18deg); }
+  40% { transform: rotate(14deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row.saliendo, .row.atrapado .ball, .row.liberado .ball, .confirmar { animation-duration: 0.01s; }
+}
 .sprite { width: 56px; height: 56px; image-rendering: pixelated; }
 .row-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pill { font-size: 12px; padding: 1px 9px; border-radius: 999px; }

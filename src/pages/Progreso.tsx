@@ -10,10 +10,11 @@ const FILTROS: { id: Filtro; texto: string }[] = [
 ]
 const vacio: Registro = { caught: false, note: '' }
 
-const Fila = memo(function Fila({ e, reg, preTiene, onToggle, onNota }: {
+const Fila = memo(function Fila({ e, reg, preTiene, saliendo, onToggle, onNota }: {
   e: Entrada
   reg: Registro
   preTiene: boolean | null
+  saliendo: boolean
   onToggle: (id: number) => void
   onNota: (id: number, nota: string) => void
 }) {
@@ -22,12 +23,22 @@ const Fila = memo(function Fila({ e, reg, preTiene, onToggle, onNota }: {
   const cadena = cadenaDe(e.id)
   const [nota, setNota] = useState(reg.note)
   useEffect(() => setNota(reg.note), [reg.note])
+  // Desmarcar pide confirmación para no perder una captura por un toque accidental.
+  const [confirmando, setConfirmando] = useState(false)
+
+  const clase = saliendo ? (reg.caught ? 'saliendo atrapado' : 'saliendo liberado') : confirmando ? 'confirmando' : ''
 
   return (
-    <li className="row">
+    <li className={`row ${clase}`}>
       <button
         className={`ball ${reg.caught ? 'got' : ''}`}
-        onClick={() => onToggle(e.id)}
+        onClick={(ev) => {
+          // En el celular el botón se queda "enfocado" y parece que el de abajo se seleccionó.
+          ev.currentTarget.blur()
+          if (reg.caught) setConfirmando((c) => !c)
+          else onToggle(e.id)
+        }}
+        disabled={saliendo}
         aria-label={reg.caught ? `Quitar captura de ${s.name}` : `Marcar ${s.name} como capturado`}
         aria-pressed={reg.caught}
       >
@@ -37,8 +48,30 @@ const Fila = memo(function Fila({ e, reg, preTiene, onToggle, onNota }: {
       <div className="row-body">
         <p className="row-title">
           <b>{s.name}</b> <span className="small muted">#{String(e.num).padStart(3, '0')}</span>
+          {saliendo && (
+            <span className={`pill ${reg.caught ? 'teal' : 'pink'}`}>
+              {reg.caught ? '¡Capturado!' : 'Regresa a Me faltan'}
+            </span>
+          )}
           {e.types.map((t) => <span key={t} className="pill gray">{t}</span>)}
         </p>
+        {confirmando && !saliendo && (
+          <div className="confirmar" role="alertdialog" aria-label={`Quitar a ${s.name} de tus capturados`}>
+            <span>¿Quitar a <b>{s.name}</b> de tus capturados?</span>
+            <div className="confirmar-btns">
+              <button className="btn" onClick={() => setConfirmando(false)}>Cancelar</button>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  setConfirmando(false)
+                  onToggle(e.id)
+                }}
+              >
+                Sí, quitar
+              </button>
+            </div>
+          </div>
+        )}
         {evo && (
           <div className="evo">
             <i className="ti ti-arrow-big-up-lines" />
@@ -99,9 +132,23 @@ export default function Progreso() {
     }
   }
 
+  // Al marcar, la fila se queda un momento con la animación antes de irse,
+  // para que no se suba la de abajo justo bajo tu dedo.
+  const [saliendo, setSaliendo] = useState<Set<number>>(new Set())
+  function quitarSaliendo(id: number) {
+    setSaliendo((s) => {
+      const n = new Set(s)
+      n.delete(id)
+      return n
+    })
+  }
+
   function toggle(id: number) {
     const ahora = !prog?.[id]?.caught
     actualizar(id, { caught: ahora })
+    navigator.vibrate?.(15)
+    setSaliendo((s) => new Set(s).add(id))
+    window.setTimeout(() => quitarSaliendo(id), 1100)
     setToast({ id, texto: ahora ? `${especie(id).name} capturado` : `${especie(id).name} regresó a Me faltan` })
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setToast(null), 4000)
@@ -111,13 +158,13 @@ export default function Progreso() {
     const t = q.trim().toLowerCase()
     return dex.filter((e) => {
       const caught = !!prog?.[e.id]?.caught
-      if (filtro === 'capturados' ? !caught : caught) return false
+      if (!saliendo.has(e.id) && (filtro === 'capturados' ? !caught : caught)) return false
       if (filtro === 'evoluciones' && !evoluciones[e.id]) return false
       if (!t) return true
       const s = especie(e.id)
       return s.name.toLowerCase().includes(t) || s.nameEn.toLowerCase().includes(t) || String(e.num) === t
     })
-  }, [prog, filtro, q])
+  }, [prog, filtro, q, saliendo])
 
   if (!prog) return <p className="muted center">{error || 'Cargando tu progreso…'}</p>
   const pct = Math.round((capturados / dex.length) * 100)
@@ -152,6 +199,7 @@ export default function Progreso() {
                 e={e}
                 reg={prog[e.id] ?? vacio}
                 preTiene={evo ? !!prog[evo.from]?.caught : null}
+                saliendo={saliendo.has(e.id)}
                 onToggle={toggle}
                 onNota={(id, note) => actualizar(id, { note })}
               />
@@ -164,7 +212,7 @@ export default function Progreso() {
       {toast && (
         <div className="toast" role="status">
           <span>{toast.texto}</span>
-          <button onClick={() => { actualizar(toast.id, { caught: !prog[toast.id]?.caught }); setToast(null) }}>Deshacer</button>
+          <button onClick={() => { actualizar(toast.id, { caught: !prog[toast.id]?.caught }); quitarSaliendo(toast.id); setToast(null) }}>Deshacer</button>
         </div>
       )}
       <p className="small muted center">
