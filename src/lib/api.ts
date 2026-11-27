@@ -1,0 +1,110 @@
+import { supabase } from './supabase'
+
+export type Post = {
+  id: string
+  created_at: string
+  mood: string
+  game: string
+  body: string
+  image_url: string | null
+}
+
+export type Registro = { caught: boolean; note: string }
+export type Progreso = Record<number, Registro>
+
+const BUCKET = 'fotos'
+
+// --- Modo demo: localStorage --------------------------------------------
+function leer<T>(clave: string, vacio: T): T {
+  try {
+    const v = localStorage.getItem(clave)
+    return v ? (JSON.parse(v) as T) : vacio
+  } catch {
+    return vacio
+  }
+}
+function guardar(clave: string, valor: unknown) {
+  try {
+    localStorage.setItem(clave, JSON.stringify(valor))
+  } catch {
+    throw new Error('Tu navegador no tiene espacio para guardar esto. Prueba con una foto más pequeña.')
+  }
+}
+
+// Reduce la foto antes de subirla para que cargue rápido.
+export async function reducirImagen(file: File, max: number): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const escala = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * escala)
+  canvas.height = Math.round(bmp.height * escala)
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo leer la imagen'))), 'image/jpeg', 0.85))
+}
+
+const blobADataUrl = (b: Blob) =>
+  new Promise<string>((ok) => {
+    const r = new FileReader()
+    r.onload = () => ok(r.result as string)
+    r.readAsDataURL(b)
+  })
+
+// --- Publicaciones --------------------------------------------------------
+export async function listarPosts(): Promise<Post[]> {
+  if (!supabase) return leer<Post[]>('bg:posts', [])
+  const { data, error } = await supabase.from('posts').select('*').order('created_at', { ascending: false })
+  if (error) throw error
+  return data as Post[]
+}
+
+export async function crearPost(p: { mood: string; game: string; body: string; foto: File | null }): Promise<Post> {
+  let image_url: string | null = null
+  if (!supabase) {
+    if (p.foto) image_url = await blobADataUrl(await reducirImagen(p.foto, 900))
+    const post: Post = { id: crypto.randomUUID(), created_at: new Date().toISOString(), mood: p.mood, game: p.game, body: p.body, image_url }
+    guardar('bg:posts', [post, ...leer<Post[]>('bg:posts', [])])
+    return post
+  }
+  if (p.foto) {
+    const ruta = `${crypto.randomUUID()}.jpg`
+    const { error } = await supabase.storage.from(BUCKET).upload(ruta, await reducirImagen(p.foto, 1600), { contentType: 'image/jpeg' })
+    if (error) throw error
+    image_url = supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
+  }
+  const { data, error } = await supabase.from('posts').insert({ mood: p.mood, game: p.game, body: p.body, image_url }).select().single()
+  if (error) throw error
+  return data as Post
+}
+
+export async function borrarPost(post: Post) {
+  if (!supabase) {
+    guardar('bg:posts', leer<Post[]>('bg:posts', []).filter((x) => x.id !== post.id))
+    return
+  }
+  const { error } = await supabase.from('posts').delete().eq('id', post.id)
+  if (error) throw error
+  const ruta = post.image_url?.split(`/${BUCKET}/`)[1]
+  if (ruta) await supabase.storage.from(BUCKET).remove([ruta])
+}
+
+// --- Progreso de la Pokédex (privado) ------------------------------------
+export async function cargarProgreso(): Promise<Progreso> {
+  if (!supabase) return leer<Progreso>('bg:progreso', {})
+  const { data, error } = await supabase.from('progress').select('species_id, caught, note')
+  if (error) throw error
+  const out: Progreso = {}
+  for (const r of data) out[r.species_id] = { caught: r.caught, note: r.note ?? '' }
+  return out
+}
+
+export async function guardarRegistro(speciesId: number, r: Registro) {
+  if (!supabase) {
+    guardar('bg:progreso', { ...leer<Progreso>('bg:progreso', {}), [speciesId]: r })
+    return
+  }
+  const { data: u } = await supabase.auth.getUser()
+  const { error } = await supabase
+    .from('progress')
+    .upsert({ user_id: u.user!.id, species_id: speciesId, caught: r.caught, note: r.note }, { onConflict: 'user_id,species_id' })
+  if (error) throw error
+}
