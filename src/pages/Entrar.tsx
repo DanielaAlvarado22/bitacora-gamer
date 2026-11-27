@@ -4,13 +4,13 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 
 export default function Entrar() {
-  const { esAdmin } = useAuth()
+  const { conSesion } = useAuth()
   const [email, setEmail] = useState('')
   const [pass, setPass] = useState('')
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(false)
 
-  if (esAdmin) return <Navigate to="/progreso" replace />
+  if (conSesion) return <Navigate to="/progreso" replace />
 
   async function entrar(e: FormEvent) {
     e.preventDefault()

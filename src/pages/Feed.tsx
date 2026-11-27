@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { borrarPost, crearPost, listarPosts, type Post } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { modoDemo } from '../lib/supabase'
+import Avatar from '../components/Avatar'
 import { config, estadoPorId } from '../config'
 
 const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' })
@@ -11,11 +13,8 @@ function hace(fecha: string) {
   return 'Justo ahora'
 }
 
-function Avatar() {
-  return <div className="avatar">{config.iniciales}</div>
-}
-
 function Composer({ onNuevo }: { onNuevo: (p: Post) => void }) {
+  const { perfil } = useAuth()
   const [body, setBody] = useState('')
   const [mood, setMood] = useState(config.estados[0].id)
   const [game, setGame] = useState(config.juegoActual)
@@ -51,7 +50,7 @@ function Composer({ onNuevo }: { onNuevo: (p: Post) => void }) {
   return (
     <form className="card composer" onSubmit={publicar}>
       <div className="composer-top">
-        <Avatar />
+        <Avatar name={perfil?.name ?? ''} color={perfil?.color} />
         <textarea
           value={body}
           onChange={(e) => { setBody(e.target.value); setError('') }}
@@ -91,13 +90,14 @@ function Composer({ onNuevo }: { onNuevo: (p: Post) => void }) {
 
 function Publicacion({ post, puedeBorrar, onBorrar }: { post: Post; puedeBorrar: boolean; onBorrar: () => void }) {
   const estado = estadoPorId(post.mood)
+  const autor = post.author ?? { name: config.nombre, color: 'pink' }
   return (
     <article className="card post">
       <header className="post-head">
-        <Avatar />
+        <Avatar name={autor.name} color={autor.color} />
         <div className="post-meta">
           <p>
-            <b>{config.nombre}</b> <span className="muted">se siente</span> <b>{estado.texto}</b>{' '}
+            <b>{autor.name}</b> <span className="muted">se siente</span> <b>{estado.texto}</b>{' '}
             <i className={`ti ${estado.icono} accent`} />
           </p>
           <p className="small muted">
@@ -118,7 +118,8 @@ function Publicacion({ post, puedeBorrar, onBorrar }: { post: Post; puedeBorrar:
 }
 
 export default function Feed() {
-  const { esAdmin } = useAuth()
+  const { conSesion, user, perfil } = useAuth()
+  const puedePublicar = conSesion && !!perfil
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [error, setError] = useState('')
 
@@ -138,17 +139,17 @@ export default function Feed() {
 
   return (
     <div className="stack">
-      {esAdmin && <Composer onNuevo={(p) => setPosts((xs) => [p, ...(xs ?? [])])} />}
+      {puedePublicar && <Composer onNuevo={(p) => setPosts((xs) => [p, ...(xs ?? [])])} />}
       {error && <p className="error">{error}</p>}
       {posts === null && !error && <p className="muted center">Cargando…</p>}
       {posts?.length === 0 && (
         <div className="card empty">
           <i className="ti ti-pokeball" />
           <p><b>Tu bitácora empieza aquí</b></p>
-          <p className="muted">{esAdmin ? 'Publica tu primer avance con una foto y cómo te sientes.' : 'Todavía no hay publicaciones.'}</p>
+          <p className="muted">{puedePublicar ? 'Publica tu primer avance con una foto y cómo te sientes.' : 'Todavía no hay publicaciones.'}</p>
         </div>
       )}
-      {posts?.map((p) => <Publicacion key={p.id} post={p} puedeBorrar={esAdmin} onBorrar={() => borrar(p)} />)}
+      {posts?.map((p) => <Publicacion key={p.id} post={p} puedeBorrar={modoDemo || (!!user && p.author_id === user.id)} onBorrar={() => borrar(p)} />)}
     </div>
   )
 }

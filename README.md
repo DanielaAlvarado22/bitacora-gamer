@@ -6,7 +6,7 @@ Mi diario de videojuegos: un feed estilo red social para guardar mis avances (fo
 
 **Bitácora (pública)**
 - Publicaciones con foto, estado de ánimo, juego y descripción.
-- Solo la cuenta administradora puede publicar o borrar.
+- Cada persona con cuenta publica con su nombre y color, y solo puede borrar lo suyo.
 
 **Mi progreso (privado)**
 - Los 400 Pokémon de la Pokédex de Paldea con sprite, número y tipos.
@@ -33,9 +33,13 @@ Sin configurar nada corre en **modo demo**: todo se guarda en el navegador.
 ### Conectar Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, corre el contenido de [`supabase/schema.sql`](supabase/schema.sql).
+2. En **SQL Editor**, corre [`supabase/schema.sql`](supabase/schema.sql) y después [`supabase/02-perfiles.sql`](supabase/02-perfiles.sql).
 3. En **Authentication → Users**, crea tu usuario. Después, en **Authentication → Sign In / Providers**, desactiva *Allow new users to sign up* para que nadie más pueda registrarse.
 4. Copia `.env.example` como `.env.local` y pon tu URL y anon key (**Project Settings → API**).
+
+### Agregar a otra persona
+
+Como los registros están cerrados, se crea desde Supabase: **Authentication → Users → Add user → Create new user** (con *Auto Confirm User*). La primera vez que entre, la app le pide su nombre y color. Su Pokédex es independiente de la tuya.
 
 ### Actualizar los datos de la Pokédex
 

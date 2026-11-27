@@ -1,8 +1,12 @@
 import { supabase } from './supabase'
 
+export type Perfil = { id: string; name: string; color: string; created_at?: string }
+
 export type Post = {
   id: string
   created_at: string
+  author_id?: string
+  author?: { name: string; color: string } | null
   mood: string
   game: string
   body: string
@@ -13,6 +17,26 @@ export type Registro = { caught: boolean; note: string }
 export type Progreso = Record<number, Registro>
 
 const BUCKET = 'fotos'
+const CON_AUTOR = '*, author:profiles(name, color)'
+
+// --- Perfiles -------------------------------------------------------------
+export async function obtenerPerfil(id: string): Promise<Perfil | null> {
+  const { data, error } = await supabase!.from('profiles').select('id, name, color, created_at').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function guardarPerfil(p: Perfil) {
+  const { error } = await supabase!.from('profiles').upsert({ id: p.id, name: p.name, color: p.color })
+  if (error) throw error
+}
+
+// Datos para el resumen del perfil: cuántas publicaciones, cuándo y con qué ánimo.
+export async function misPublicaciones(autorId: string): Promise<{ mood: string; created_at: string }[]> {
+  const { data, error } = await supabase!.from('posts').select('mood, created_at').eq('author_id', autorId).order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
 
 // --- Modo demo: localStorage --------------------------------------------
 function leer<T>(clave: string, vacio: T): T {
@@ -52,7 +76,7 @@ const blobADataUrl = (b: Blob) =>
 // --- Publicaciones --------------------------------------------------------
 export async function listarPosts(): Promise<Post[]> {
   if (!supabase) return leer<Post[]>('bg:posts', [])
-  const { data, error } = await supabase.from('posts').select('*').order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('posts').select(CON_AUTOR).order('created_at', { ascending: false })
   if (error) throw error
   return data as Post[]
 }
@@ -71,7 +95,7 @@ export async function crearPost(p: { mood: string; game: string; body: string; f
     if (error) throw error
     image_url = supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
   }
-  const { data, error } = await supabase.from('posts').insert({ mood: p.mood, game: p.game, body: p.body, image_url }).select().single()
+  const { data, error } = await supabase.from('posts').insert({ mood: p.mood, game: p.game, body: p.body, image_url }).select(CON_AUTOR).single()
   if (error) throw error
   return data as Post
 }

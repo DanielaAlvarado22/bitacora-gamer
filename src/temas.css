@@ -1,0 +1,70 @@
+/*
+  Temas de color. Cada persona elige el suyo en su perfil y la app entera cambia.
+  --pink* es el color principal (bitácora, botones) y --teal* el secundario (progreso, capturas).
+  El tema "pink" es el de index.css; aquí solo están los demás.
+*/
+
+:root { --on-pink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root { --on-pink: #3a0f20; } }
+
+/* Escarlata: rojo y naranja */
+:root[data-tema='red'] {
+  --pink: #c0392b; --pink-bg: #fcebeb; --pink-text: #791f1f; --on-pink: #ffffff;
+  --teal: #854f0b; --teal-mid: #ba7517; --teal-bg: #faeeda; --teal-text: #633806;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema='red'] {
+    --pink: #f09595; --pink-bg: #501313; --pink-text: #f7c1c1; --on-pink: #501313;
+    --teal: #ba7517; --teal-mid: #ef9f27; --teal-bg: #412402; --teal-text: #fac775;
+  }
+}
+
+/* Púrpura: morado y azul */
+:root[data-tema='purple'] {
+  --pink: #534ab7; --pink-bg: #eeedfe; --pink-text: #3c3489; --on-pink: #ffffff;
+  --teal: #185fa5; --teal-mid: #378add; --teal-bg: #e6f1fb; --teal-text: #0c447c;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema='purple'] {
+    --pink: #afa9ec; --pink-bg: #26215c; --pink-text: #cecbf6; --on-pink: #26215c;
+    --teal: #378add; --teal-mid: #85b7eb; --teal-bg: #042c53; --teal-text: #b5d4f4;
+  }
+}
+
+/* Océano: azul y verde agua */
+:root[data-tema='blue'] {
+  --pink: #185fa5; --pink-bg: #e6f1fb; --pink-text: #0c447c; --on-pink: #ffffff;
+  --teal: #0f6e56; --teal-mid: #1d9e75; --teal-bg: #e1f5ee; --teal-text: #085041;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema='blue'] {
+    --pink: #85b7eb; --pink-bg: #042c53; --pink-text: #b5d4f4; --on-pink: #042c53;
+    --teal: #1d9e75; --teal-mid: #5dcaa5; --teal-bg: #04342c; --teal-text: #9fe1cb;
+  }
+}
+
+/* Bosque: verde y ámbar */
+:root[data-tema='green'] {
+  --pink: #3b6d11; --pink-bg: #eaf3de; --pink-text: #27500a; --on-pink: #ffffff;
+  --teal: #854f0b; --teal-mid: #ba7517; --teal-bg: #faeeda; --teal-text: #633806;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tema='green'] {
+    --pink: #97c459; --pink-bg: #173404; --pink-text: #c0dd97; --on-pink: #173404;
+    --teal: #ba7517; --teal-mid: #ef9f27; --teal-bg: #412402; --teal-text: #fac775;
+  }
+}
+
+/* Avatares: cada uno con el color del tema de su dueño, sin importar el tema de quien mira. */
+.av-pink { background: #fbeaf0; color: #72243e; }
+.av-red { background: #fcebeb; color: #791f1f; }
+.av-purple { background: #eeedfe; color: #3c3489; }
+.av-blue { background: #e6f1fb; color: #0c447c; }
+.av-green { background: #eaf3de; color: #27500a; }
+@media (prefers-color-scheme: dark) {
+  .av-pink { background: #72243e; color: #f4c0d1; }
+  .av-red { background: #791f1f; color: #f7c1c1; }
+  .av-purple { background: #3c3489; color: #cecbf6; }
+  .av-blue { background: #0c447c; color: #b5d4f4; }
+  .av-green { background: #27500a; color: #c0dd97; }
+}
