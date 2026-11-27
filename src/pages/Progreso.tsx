@@ -42,7 +42,9 @@ const Fila = memo(function Fila({ e, reg, preTiene, saliendo, onToggle, onNota }
         aria-label={reg.caught ? `Quitar captura de ${s.name}` : `Marcar ${s.name} como capturado`}
         aria-pressed={reg.caught}
       >
-        <i className={`ti ${reg.caught ? 'ti-check' : 'ti-pokeball'}`} />
+        {/* Los dos íconos siempre existen para poder animar el cambio de uno a otro. */}
+        <i className="ti ti-pokeball ico ico-ball" aria-hidden />
+        <i className="ti ti-check ico ico-check" aria-hidden />
       </button>
       <img className="sprite" src={sprite(e.id)} alt="" loading="lazy" width={56} height={56} />
       <div className="row-body">
