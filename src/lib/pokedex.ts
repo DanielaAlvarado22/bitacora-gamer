@@ -1,3 +1,4 @@
+import { SOLO_ESCARLATA, SOLO_PURPURA } from '../data/exclusivos'
 import data from '../data/paldea.json'
 
 export type Especie = { id: number; slug: string; name: string; nameEn: string; chain: number }
@@ -39,3 +40,16 @@ export function cadenaDe(id: number): number[] {
   }
   return hasta(raiz, []) ?? [id]
 }
+
+// --- Exclusivos de versión e intercambios ---------------------------------
+
+const escarlata = new Set(SOLO_ESCARLATA)
+const purpura = new Set(SOLO_PURPURA)
+
+export function version(id: number): 'escarlata' | 'purpura' | null {
+  const n = especie(id).nameEn
+  return escarlata.has(n) ? 'escarlata' : purpura.has(n) ? 'purpura' : null
+}
+
+// Evoluciona por intercambio según PokéAPI (p. ej. Haunter → Gengar).
+export const porIntercambio = (id: number) => !!evoluciones[id]?.how.includes('Intercambio')

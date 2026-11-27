@@ -19,7 +19,9 @@ const Ctx = createContext<Auth>({ listo: false, conSesion: false, user: null, pe
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [listo, setListo] = useState(modoDemo)
   const [user, setUser] = useState<User | null>(null)
-  const [perfil, setPerfil] = useState<Perfil | null | undefined>(modoDemo ? perfilDemo : undefined)
+  // Guardamos de qué usuario es el perfil: así, justo después de iniciar sesión,
+  // no se confunde "todavía no lo cargo" con "no tiene perfil".
+  const [cargado, setCargado] = useState<{ uid: string; perfil: Perfil | null } | null>(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -34,22 +36,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  const uid = user?.id
   const recargarPerfil = useCallback(async () => {
-    if (!supabase) return
-    if (!user) return setPerfil(null)
+    if (!supabase || !uid) return
     try {
-      setPerfil(await obtenerPerfil(user.id))
+      setCargado({ uid, perfil: await obtenerPerfil(uid) })
     } catch {
-      setPerfil(null)
+      // Si falla la red no asumimos que no tiene perfil; se queda "cargando".
     }
-  }, [user])
+  }, [uid])
 
   useEffect(() => {
-    if (!supabase) return
-    setPerfil(undefined)
     recargarPerfil()
   }, [recargarPerfil])
 
+  const perfil = modoDemo ? perfilDemo : cargado && cargado.uid === uid ? cargado.perfil : undefined
   const valor: Auth = { listo, conSesion: modoDemo || !!user, user, perfil, recargarPerfil }
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }

@@ -132,3 +132,15 @@ export async function guardarRegistro(speciesId: number, r: Registro) {
     .upsert({ user_id: u.user!.id, species_id: speciesId, caught: r.caught, note: r.note }, { onConflict: 'user_id,species_id' })
   if (error) throw error
 }
+
+// Guarda varios Pokémon de una vez (selección múltiple).
+export async function guardarVarios(cambios: Progreso) {
+  if (!supabase) {
+    guardar('bg:progreso', { ...leer<Progreso>('bg:progreso', {}), ...cambios })
+    return
+  }
+  const { data: u } = await supabase.auth.getUser()
+  const filas = Object.entries(cambios).map(([id, r]) => ({ user_id: u.user!.id, species_id: Number(id), caught: r.caught, note: r.note }))
+  const { error } = await supabase.from('progress').upsert(filas, { onConflict: 'user_id,species_id' })
+  if (error) throw error
+}
