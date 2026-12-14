@@ -253,12 +253,18 @@ h2 { font-size: 16px; margin: 0; }
 .chip.cat.on .cuenta { background: rgba(255, 255, 255, 0.25); color: inherit; }
 .chip.cat-escarlata.on { background: #c0392b; border-color: #c0392b; }
 .chip.cat-purpura.on { background: #6b3fa0; border-color: #6b3fa0; }
+.chip.cat-diamante.on { background: #2f7fb8; border-color: #2f7fb8; }
+.chip.cat-perla.on { background: #c0587c; border-color: #c0587c; }
 .pill.escarlata { background: #fcebeb; color: #791f1f; font-weight: 700; }
 .pill.purpura { background: #f1e9fb; color: #4b2a80; font-weight: 700; }
+.pill.diamante { background: #e3f0fa; color: #134e7a; font-weight: 700; }
+.pill.perla { background: #fbe8ef; color: #7a1f43; font-weight: 700; }
 .pill.cambio { background: var(--teal-bg); color: var(--teal-text); display: inline-flex; align-items: center; gap: 3px; }
 @media (prefers-color-scheme: dark) {
   .pill.escarlata { background: #501313; color: #f7c1c1; }
   .pill.purpura { background: #2e1a4f; color: #d9c6f5; }
+  .pill.diamante { background: #12354f; color: #b9d9f0; }
+  .pill.perla { background: #4f1a30; color: #f5c6d9; }
 }
 .ayuda { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); }
 
@@ -281,3 +287,12 @@ h2 { font-size: 16px; margin: 0; }
 .con-barra { padding-bottom: 80px; }
 .toast { max-width: calc(100% - 24px); }
 .toast span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Selector de juego en Mi progreso */
+.juegos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.juego { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-strong); background: transparent; color: inherit; cursor: pointer; text-align: left; transition: background .15s, border-color .15s, transform .12s; }
+.juego .small { color: var(--muted); }
+.juego.on { background: var(--pink-bg); border-color: var(--pink); }
+.juego.on .small { color: var(--pink-text); }
+.juego:active { transform: scale(.97); }
+@media (hover: hover) { .juego:not(.on):hover { background: var(--surface); } }

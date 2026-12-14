@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { cargarProgreso, guardarPerfil, misPublicaciones } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
-import { dex, evoluciones } from '../lib/pokedex'
+import { datosDe } from '../lib/pokedex'
+import { juegoGuardado, juegoPorId } from '../lib/juegos'
 import { TEMAS, aplicarTema, temaValido } from '../temas'
 import { estadoPorId } from '../config'
 import Avatar from '../components/Avatar'
@@ -14,11 +15,12 @@ type Resumen = {
   estadoFavorito: string | null
   capturados: number
   porEvolucionar: number
+  total: number
 }
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' })
 
-function useResumen(userId: string | undefined) {
+function useResumen(userId: string | undefined, juegoId: string) {
   const [r, setR] = useState<Resumen | null>(null)
   useEffect(() => {
     if (!userId) return
@@ -27,13 +29,19 @@ function useResumen(userId: string | undefined) {
         const conteo: Record<string, number> = {}
         for (const p of posts) conteo[p.mood] = (conteo[p.mood] ?? 0) + 1
         const favorito = Object.entries(conteo).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
-        const capturados = dex.filter((e) => prog[e.id]?.caught).length
+        const d = datosDe(juegoId)
+        const dex = d.entradas(juegoPorId(juegoId).listas[0].id)
+        const mio = prog[juegoId] ?? {}
+        const capturados = dex.filter((e) => mio[e.id]?.caught).length
         // Pokémon que te faltan pero cuya preevolución ya tienes: solo falta evolucionarlos.
-        const porEvolucionar = dex.filter((e) => !prog[e.id]?.caught && evoluciones[e.id] && prog[evoluciones[e.id].from]?.caught).length
-        setR({ publicaciones: posts.length, ultima: posts[0]?.created_at ?? null, estadoFavorito: favorito, capturados, porEvolucionar })
+        const porEvolucionar = dex.filter((e) => {
+          const evo = d.evolucion(e.id)
+          return !mio[e.id]?.caught && evo && mio[evo.from]?.caught
+        }).length
+        setR({ publicaciones: posts.length, ultima: posts[0]?.created_at ?? null, estadoFavorito: favorito, capturados, porEvolucionar, total: dex.length })
       })
       .catch(() => setR(null))
-  }, [userId])
+  }, [userId, juegoId])
   return r
 }
 
@@ -46,7 +54,8 @@ export default function Perfil() {
   const [guardando, setGuardando] = useState(false)
   const [guardado, setGuardado] = useState(false)
   const navigate = useNavigate()
-  const resumen = useResumen(nuevo ? undefined : user?.id)
+  const juego = juegoGuardado()
+  const resumen = useResumen(nuevo ? undefined : user?.id, juego.id)
 
   // Vista previa: la app cambia de color mientras eliges. Si te sales sin guardar, regresa al tuyo.
   const temaGuardado = useRef(perfil?.color)
@@ -76,7 +85,7 @@ export default function Perfil() {
     }
   }
 
-  const pct = resumen ? Math.round((resumen.capturados / dex.length) * 100) : 0
+  const pct = resumen ? Math.round((resumen.capturados / resumen.total) * 100) : 0
   const favorito = resumen?.estadoFavorito ? estadoPorId(resumen.estadoFavorito) : null
 
   return (
@@ -96,8 +105,8 @@ export default function Perfil() {
       {!nuevo && (
         <section className="stats">
           <div className="stat">
-            <span className="stat-label"><i className="ti ti-pokeball" /> Pokédex</span>
-            <span className="stat-num">{resumen ? resumen.capturados : '–'}<small>/{dex.length}</small></span>
+            <span className="stat-label"><i className="ti ti-pokeball" /> Pokédex de {juego.region}</span>
+            <span className="stat-num">{resumen ? resumen.capturados : '–'}<small>/{resumen?.total ?? '–'}</small></span>
             <div className="bar"><div style={{ width: `${pct}%` }} /></div>
           </div>
           <div className="stat">

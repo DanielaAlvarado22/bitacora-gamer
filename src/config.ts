@@ -3,7 +3,6 @@ export const config = {
   titulo: 'Bitácora gamer',
   nombre: 'Daniela',
   iniciales: 'DA',
-  juegoActual: 'Pokémon Escarlata',
   estados: [
     { id: 'feliz', texto: 'feliz', icono: 'ti-mood-smile' },
     { id: 'emocion', texto: 'con emoción', icono: 'ti-mood-happy' },

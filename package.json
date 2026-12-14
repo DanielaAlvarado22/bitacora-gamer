@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "data": "node scripts/fetch-paldea.mjs"
+    "data": "node scripts/fetch-pokedex.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

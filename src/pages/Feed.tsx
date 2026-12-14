@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { modoDemo } from '../lib/supabase'
 import Avatar from '../components/Avatar'
 import { config, estadoPorId } from '../config'
+import { juegoGuardado } from '../lib/juegos'
 
 const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' })
 function hace(fecha: string) {
@@ -17,7 +18,7 @@ function Composer({ onNuevo }: { onNuevo: (p: Post) => void }) {
   const { perfil } = useAuth()
   const [body, setBody] = useState('')
   const [mood, setMood] = useState(config.estados[0].id)
-  const [game, setGame] = useState(config.juegoActual)
+  const [game, setGame] = useState(() => juegoGuardado().completo)
   const [foto, setFoto] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [error, setError] = useState('')

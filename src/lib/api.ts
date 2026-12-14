@@ -15,6 +15,7 @@ export type Post = {
 
 export type Registro = { caught: boolean; note: string }
 export type Progreso = Record<number, Registro>
+export type ProgresoTodos = Record<string, Progreso>
 
 const BUCKET = 'fotos'
 const CON_AUTOR = '*, author:profiles(name, color)'
@@ -112,35 +113,41 @@ export async function borrarPost(post: Post) {
 }
 
 // --- Progreso de la Pokédex (privado) ------------------------------------
-export async function cargarProgreso(): Promise<Progreso> {
-  if (!supabase) return leer<Progreso>('bg:progreso', {})
-  const { data, error } = await supabase.from('progress').select('species_id, caught, note')
+// El progreso es por juego: un mismo Pokémon puede estar capturado en uno y no en otro.
+const CLAVE_PROGRESO = 'bg:progreso:v2'
+
+function leerDemo(): ProgresoTodos {
+  const v2 = leer<ProgresoTodos | null>(CLAVE_PROGRESO, null)
+  if (v2) return v2
+  // Versión anterior: un solo juego (Escarlata), guardado sin separar.
+  const viejo = leer<Progreso>('bg:progreso', {})
+  return Object.keys(viejo).length ? { escarlata: viejo } : {}
+}
+
+export async function cargarProgreso(): Promise<ProgresoTodos> {
+  if (!supabase) return leerDemo()
+  const { data, error } = await supabase.from('progress').select('game, species_id, caught, note')
   if (error) throw error
-  const out: Progreso = {}
-  for (const r of data) out[r.species_id] = { caught: r.caught, note: r.note ?? '' }
+  const out: ProgresoTodos = {}
+  for (const r of data) (out[r.game] ??= {})[r.species_id] = { caught: r.caught, note: r.note ?? '' }
   return out
 }
 
-export async function guardarRegistro(speciesId: number, r: Registro) {
+// Guarda uno o varios Pokémon de un juego en una sola llamada (la selección múltiple usa varios).
+export async function guardarRegistros(juego: string, cambios: Progreso) {
   if (!supabase) {
-    guardar('bg:progreso', { ...leer<Progreso>('bg:progreso', {}), [speciesId]: r })
+    const todos = leerDemo()
+    guardar(CLAVE_PROGRESO, { ...todos, [juego]: { ...todos[juego], ...cambios } })
     return
   }
   const { data: u } = await supabase.auth.getUser()
-  const { error } = await supabase
-    .from('progress')
-    .upsert({ user_id: u.user!.id, species_id: speciesId, caught: r.caught, note: r.note }, { onConflict: 'user_id,species_id' })
-  if (error) throw error
-}
-
-// Guarda varios Pokémon de una vez (selección múltiple).
-export async function guardarVarios(cambios: Progreso) {
-  if (!supabase) {
-    guardar('bg:progreso', { ...leer<Progreso>('bg:progreso', {}), ...cambios })
-    return
-  }
-  const { data: u } = await supabase.auth.getUser()
-  const filas = Object.entries(cambios).map(([id, r]) => ({ user_id: u.user!.id, species_id: Number(id), caught: r.caught, note: r.note }))
-  const { error } = await supabase.from('progress').upsert(filas, { onConflict: 'user_id,species_id' })
+  const filas = Object.entries(cambios).map(([id, r]) => ({
+    user_id: u.user!.id,
+    game: juego,
+    species_id: Number(id),
+    caught: r.caught,
+    note: r.note,
+  }))
+  const { error } = await supabase.from('progress').upsert(filas, { onConflict: 'user_id,game,species_id' })
   if (error) throw error
 }

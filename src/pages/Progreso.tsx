@@ -1,33 +1,38 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { cargarProgreso, guardarRegistro, guardarVarios, type Progreso as Prog, type Registro } from '../lib/api'
-import { cadenaDe, dex, especie, evoluciones, linkWikidex, porIntercambio, sprite, version, type Entrada } from '../lib/pokedex'
+import { cargarProgreso, guardarRegistros, type Progreso as Prog, type ProgresoTodos, type Registro } from '../lib/api'
+import { datosDe, sprite, type Datos, type Entrada } from '../lib/pokedex'
+import { JUEGOS, juegoGuardado, recordarJuego, type Juego, type Version } from '../lib/juegos'
 
 type Estado = 'faltan' | 'capturados' | 'todos'
-type Categoria = 'todas' | 'evolucion' | 'intercambio' | 'escarlata' | 'purpura'
+// "a" y "b" son las dos versiones del juego (p. ej. Escarlata y Púrpura).
+type Categoria = 'todas' | 'evolucion' | 'intercambio' | 'a' | 'b'
 
 const ESTADOS: { id: Estado; texto: string }[] = [
   { id: 'faltan', texto: 'Me faltan' },
   { id: 'capturados', texto: 'Capturados' },
   { id: 'todos', texto: 'Todos' },
 ]
-const CATEGORIAS: { id: Categoria; texto: string; icono: string }[] = [
-  { id: 'todas', texto: 'Todas', icono: 'ti-list' },
-  { id: 'evolucion', texto: 'Por evolucionar', icono: 'ti-arrow-big-up-lines' },
-  { id: 'intercambio', texto: 'Intercambio', icono: 'ti-arrows-exchange' },
-  { id: 'escarlata', texto: 'Escarlata', icono: 'ti-flame' },
-  { id: 'purpura', texto: 'Púrpura', icono: 'ti-sparkles' },
+type Cat = { id: Categoria; texto: string; icono: string; clase: string }
+const categoriasDe = (v: [Version, Version]): Cat[] => [
+  { id: 'todas', texto: 'Todas', icono: 'ti-list', clase: 'todas' },
+  { id: 'evolucion', texto: 'Por evolucionar', icono: 'ti-arrow-big-up-lines', clase: 'evolucion' },
+  { id: 'intercambio', texto: 'Intercambio', icono: 'ti-arrows-exchange', clase: 'intercambio' },
+  { id: 'a', texto: v[0].corto, icono: v[0].icono, clase: v[0].id },
+  { id: 'b', texto: v[1].corto, icono: v[1].icono, clase: v[1].id },
 ]
 
-const enCategoria = (id: number, c: Categoria) =>
+const enCategoria = (d: Datos, id: number, c: Categoria) =>
   c === 'todas' ||
-  (c === 'evolucion' && !!evoluciones[id]) ||
-  (c === 'intercambio' && porIntercambio(id)) ||
-  (c === 'escarlata' && version(id) === 'escarlata') ||
-  (c === 'purpura' && version(id) === 'purpura')
+  (c === 'evolucion' && !!d.evolucion(id)) ||
+  (c === 'intercambio' && d.porIntercambio(id)) ||
+  (c === 'a' && d.version(id) === 0) ||
+  (c === 'b' && d.version(id) === 1)
 
 const vacio: Registro = { caught: false, note: '' }
 
-const Fila = memo(function Fila({ e, reg, preTiene, saliendo, seleccionando, seleccionado, onToggle, onSeleccionar, onNota }: {
+const Fila = memo(function Fila({ d, versiones, e, reg, preTiene, saliendo, seleccionando, seleccionado, onToggle, onSeleccionar, onNota }: {
+  d: Datos
+  versiones: [Version, Version]
   e: Entrada
   reg: Registro
   preTiene: boolean | null
@@ -38,10 +43,11 @@ const Fila = memo(function Fila({ e, reg, preTiene, saliendo, seleccionando, sel
   onSeleccionar: (id: number) => void
   onNota: (id: number, nota: string) => void
 }) {
+  const { especie } = d
   const s = especie(e.id)
-  const evo = evoluciones[e.id]
-  const ver = version(e.id)
-  const cadena = cadenaDe(e.id)
+  const evo = d.evolucion(e.id)
+  const ver = d.version(e.id)
+  const cadena = d.cadenaDe(e.id)
   const [nota, setNota] = useState(reg.note)
   useEffect(() => setNota(reg.note), [reg.note])
   // Desmarcar pide confirmación para no perder una captura por un toque accidental.
@@ -87,8 +93,8 @@ const Fila = memo(function Fila({ e, reg, preTiene, saliendo, seleccionando, sel
           )}
           {seleccionando && reg.caught && !saliendo && <span className="pill teal">Capturado</span>}
           {e.types.map((t) => <span key={t} className="pill gray">{t}</span>)}
-          {ver && <span className={`pill ${ver}`}>Solo {ver === 'escarlata' ? 'Escarlata' : 'Púrpura'}</span>}
-          {porIntercambio(e.id) && <span className="pill cambio"><i className="ti ti-arrows-exchange" /> Intercambio</span>}
+          {ver !== null && <span className={`pill ${versiones[ver].id}`}>Solo {versiones[ver].corto}</span>}
+          {d.porIntercambio(e.id) && <span className="pill cambio"><i className="ti ti-arrows-exchange" /> Intercambio</span>}
         </p>
         {confirmando && !saliendo && (
           <div className="confirmar" role="alertdialog" aria-label={`Quitar a ${s.name} de tus capturados`}>
@@ -130,12 +136,12 @@ const Fila = memo(function Fila({ e, reg, preTiene, saliendo, seleccionando, sel
             <input
               className="nota"
               value={nota}
-              placeholder="Tu nota: lo vi cerca del Faro Sur"
+              placeholder="Tu nota: lo encontré en la ruta 204"
               onChange={(ev) => setNota(ev.target.value)}
               onBlur={() => nota !== reg.note && onNota(e.id, nota)}
               aria-label={`Nota sobre ${s.name}`}
             />
-            <a className="small link" href={linkWikidex(e.id)} target="_blank" rel="noreferrer">
+            <a className="small link" href={d.linkWikidex(e.id)} target="_blank" rel="noreferrer">
               Ver dónde encontrarlo <i className="ti ti-external-link" />
             </a>
           </div>
@@ -148,8 +154,16 @@ const Fila = memo(function Fila({ e, reg, preTiene, saliendo, seleccionando, sel
 type Toast = { texto: string; antes: Prog }
 
 export default function Progreso() {
-  const [prog, setProg] = useState<Prog | null>(null)
+  const [juego, setJuego] = useState<Juego>(juegoGuardado)
+  const [todos, setTodos] = useState<ProgresoTodos | null>(null)
+  const [lista, setLista] = useState(juego.listas[0].id)
   const [error, setError] = useState('')
+  const d = useMemo(() => datosDe(juego), [juego])
+  const dex = useMemo(() => d.entradas(lista), [d, lista])
+  const cats = useMemo(() => categoriasDe(juego.versiones), [juego])
+  const prog = useMemo<Prog | null>(() => (todos ? (todos[juego.id] ?? {}) : null), [todos, juego.id])
+  const setProg = (f: (p: Prog) => Prog) =>
+    setTodos((t) => ({ ...t, [juego.id]: f(t?.[juego.id] ?? {}) }))
   const [estado, setEstado] = useState<Estado>('faltan')
   const [categoria, setCategoria] = useState<Categoria>('todas')
   const [q, setQ] = useState('')
@@ -162,10 +176,27 @@ export default function Progreso() {
   const [confirmarQuitar, setConfirmarQuitar] = useState(false)
 
   useEffect(() => {
-    cargarProgreso().then(setProg).catch(() => setError('No se pudo cargar tu progreso.'))
+    cargarProgreso().then(setTodos).catch(() => setError('No se pudo cargar tu progreso.'))
   }, [])
 
-  const capturados = useMemo(() => dex.filter((e) => prog?.[e.id]?.caught).length, [prog])
+  const capturados = useMemo(() => dex.filter((e) => prog?.[e.id]?.caught).length, [prog, dex])
+
+  // Cambiar de juego deja todo como nuevo: filtros, selección y avisos de lo que estabas viendo.
+  function cambiarJuego(j: Juego) {
+    if (j.id === juego.id) return
+    recordarJuego(j.id)
+    setJuego(j)
+    setLista(j.listas[0].id)
+    setEstado('faltan')
+    setCategoria('todas')
+    setQ('')
+    setToast(null)
+    setSaliendo(new Set())
+    setSeleccionando(false)
+    setSeleccion(new Set())
+    setConfirmarQuitar(false)
+    setError('')
+  }
 
   // Al marcar, la fila se queda un momento con la animación antes de irse,
   // para que no se suba la de abajo justo bajo tu dedo.
@@ -186,9 +217,7 @@ export default function Progreso() {
   async function aplicar(cambios: Prog) {
     setProg((p) => ({ ...p, ...cambios }))
     try {
-      const ids = Object.keys(cambios)
-      if (ids.length === 1) await guardarRegistro(Number(ids[0]), cambios[Number(ids[0])])
-      else await guardarVarios(cambios)
+      await guardarRegistros(juego.id, cambios)
     } catch {
       setError('No se pudo guardar el cambio. Revisa tu conexión.')
     }
@@ -207,7 +236,7 @@ export default function Progreso() {
     aplicar(cambios)
     navigator.vibrate?.(15)
     animarSalida(ids)
-    const nombre = ids.length === 1 ? especie(ids[0]).name : `${ids.length} Pokémon`
+    const nombre = ids.length === 1 ? d.especie(ids[0]).name : `${ids.length} Pokémon`
     mostrarToast(caught ? `${nombre} capturado${ids.length > 1 ? 's' : ''}` : `${nombre} regres${ids.length > 1 ? 'aron' : 'ó'} a Me faltan`, antes)
   }
 
@@ -242,28 +271,28 @@ export default function Progreso() {
     salirSeleccion()
   }
 
-  const lista = useMemo(() => {
+  const visibles = useMemo(() => {
     const t = q.trim().toLowerCase()
     return dex.filter((e) => {
       const caught = !!prog?.[e.id]?.caught
       if (!saliendo.has(e.id) && ((estado === 'faltan' && caught) || (estado === 'capturados' && !caught))) return false
-      if (!enCategoria(e.id, categoria)) return false
+      if (!enCategoria(d, e.id, categoria)) return false
       if (!t) return true
-      const s = especie(e.id)
+      const s = d.especie(e.id)
       return s.name.toLowerCase().includes(t) || s.nameEn.toLowerCase().includes(t) || String(e.num) === t
     })
-  }, [prog, estado, categoria, q, saliendo])
+  }, [prog, estado, categoria, q, saliendo, d, dex])
 
   // Cuántos te faltan en cada categoría, para mostrarlo en los chips.
   const faltanPorCategoria = useMemo(() => {
     const out = {} as Record<Categoria, number>
-    for (const c of CATEGORIAS) out[c.id] = dex.filter((e) => !prog?.[e.id]?.caught && enCategoria(e.id, c.id)).length
+    for (const c of cats) out[c.id] = dex.filter((e) => !prog?.[e.id]?.caught && enCategoria(d, e.id, c.id)).length
     return out
-  }, [prog])
+  }, [prog, cats, d, dex])
 
   if (!prog) return <p className="muted center">{error || 'Cargando tu progreso…'}</p>
   const pct = Math.round((capturados / dex.length) * 100)
-  const todosElegidos = lista.length > 0 && lista.every((e) => seleccion.has(e.id))
+  const todosElegidos = visibles.length > 0 && visibles.every((e) => seleccion.has(e.id))
   const elegidos = [...seleccion]
   const hayCapturados = elegidos.some((id) => prog[id]?.caught)
   const hayFaltantes = elegidos.some((id) => !prog[id]?.caught)
@@ -271,6 +300,27 @@ export default function Progreso() {
   return (
     <div className={`stack ${seleccionando ? 'con-barra' : ''}`}>
       <section className="card">
+        <div className="juegos" role="group" aria-label="Juego">
+          {JUEGOS.map((j) => (
+            <button key={j.id} className={`juego ${juego.id === j.id ? 'on' : ''}`} onClick={() => cambiarJuego(j)} aria-pressed={juego.id === j.id}>
+              <b>{j.nombre}</b>
+              <span className="small">{j.region}</span>
+            </button>
+          ))}
+        </div>
+        {juego.listas.length > 1 && (
+          <div className="chips" role="group" aria-label="Pokédex">
+            {juego.listas.map((l) => (
+              <button
+                key={l.id}
+                className={`chip ${lista === l.id ? 'on' : ''}`}
+                onClick={() => { setLista(l.id); setSeleccion(new Set()) }}
+              >
+                Pokédex {l.nombre}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="progress-head">
           <span className="big">{capturados}</span>
           <span className="muted">/{dex.length} capturados</span>
@@ -297,18 +347,18 @@ export default function Progreso() {
           ))}
         </div>
         <div className="chips cats" role="group" aria-label="Categoría">
-          {CATEGORIAS.map((c) => (
-            <button key={c.id} className={`chip cat cat-${c.id} ${categoria === c.id ? 'on' : ''}`} onClick={() => setCategoria(c.id)}>
+          {cats.map((c) => (
+            <button key={c.id} className={`chip cat cat-${c.clase} ${categoria === c.id ? 'on' : ''}`} onClick={() => setCategoria(c.id)}>
               <i className={`ti ${c.icono}`} /> {c.texto}
               {c.id !== 'todas' && <span className="cuenta">{faltanPorCategoria[c.id]}</span>}
             </button>
           ))}
         </div>
-        {categoria === 'purpura' && (
-          <p className="ayuda small"><i className="ti ti-info-circle" /> Si juegas Escarlata, estos solo los consigues por intercambio con alguien que tenga Púrpura.</p>
-        )}
-        {categoria === 'escarlata' && (
-          <p className="ayuda small"><i className="ti ti-info-circle" /> Exclusivos de Escarlata: si juegas Púrpura, necesitas intercambiarlos.</p>
+        {(categoria === 'a' || categoria === 'b') && (
+          <p className="ayuda small">
+            <i className="ti ti-info-circle" /> Exclusivos de {juego.versiones[categoria === 'a' ? 0 : 1].nombre}: si juegas{' '}
+            {juego.versiones[categoria === 'a' ? 1 : 0].nombre}, solo los consigues por intercambio.
+          </p>
         )}
         {categoria === 'intercambio' && (
           <p className="ayuda small"><i className="ti ti-info-circle" /> Evolucionan al intercambiarlos (a veces con un objeto equipado).</p>
@@ -318,19 +368,21 @@ export default function Progreso() {
             <span className="small muted">Toca los Pokémon que quieras marcar</span>
             <button
               className="link-btn small"
-              onClick={() => setSeleccion(todosElegidos ? new Set() : new Set(lista.map((e) => e.id)))}
+              onClick={() => setSeleccion(todosElegidos ? new Set() : new Set(visibles.map((e) => e.id)))}
             >
-              {todosElegidos ? 'Quitar selección' : `Seleccionar los ${lista.length}`}
+              {todosElegidos ? 'Quitar selección' : `Seleccionar los ${visibles.length}`}
             </button>
           </div>
         )}
         {error && <p className="error">{error}</p>}
         <ul className="list">
-          {lista.map((e) => {
-            const evo = evoluciones[e.id]
+          {visibles.map((e) => {
+            const evo = d.evolucion(e.id)
             return (
               <Fila
-                key={e.id}
+                key={`${juego.id}-${e.id}`}
+                d={d}
+                versiones={juego.versiones}
                 e={e}
                 reg={prog[e.id] ?? vacio}
                 preTiene={evo ? !!prog[evo.from]?.caught : null}
@@ -344,7 +396,7 @@ export default function Progreso() {
             )
           })}
         </ul>
-        {lista.length === 0 && <p className="muted center">Nada por aquí con ese filtro.</p>}
+        {visibles.length === 0 && <p className="muted center">Nada por aquí con ese filtro.</p>}
       </section>
 
       {seleccionando && (
